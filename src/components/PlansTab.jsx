@@ -13,11 +13,11 @@ import {
   X,
   Target,
   Calendar,
-  AlertCircle,
 } from 'lucide-react';
 import { formatRupiah } from '../lib/moneyEngine';
 import { useUI } from './UIContext';
 import { useAuth } from './AuthContext';
+import { FilterSelect } from '@/components/ui/dropdown-menu';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -141,7 +141,7 @@ export default function PlansTab({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.target_amount) {
-      toast.error('Plan name and target amount are required.');
+      toast.error('Incomplete fields');
       return;
     }
 
@@ -159,14 +159,14 @@ export default function PlansTab({
       if (isCreating) {
         await onCreatePlan(payload);
         setIsCreating(false);
-        toast.success('Plan created successfully!');
+        toast.success('Plan Created');
       } else if (editingPlan) {
         await onUpdatePlan(editingPlan.id, payload);
         setEditingPlan(null);
-        toast.success('Plan updated successfully!');
+        toast.success('Plan Updated');
       }
-    } catch (err) {
-      toast.error('Failed to save plan: ' + err.message);
+    } catch {
+      toast.error('Failed');
     } finally {
       setSubmitting(false);
     }
@@ -185,9 +185,9 @@ export default function PlansTab({
     setDeletingId(id);
     try {
       await onDeletePlan(id);
-      toast.success('Plan deleted successfully!');
-    } catch (err) {
-      toast.error('Failed to delete plan: ' + err.message);
+      toast.success('Plan Deleted');
+    } catch {
+      toast.error('Failed');
     } finally {
       setDeletingId(null);
     }
@@ -209,20 +209,17 @@ export default function PlansTab({
 
         {/* Action Toolbar: month filter right next to Add Plan (aligned to right) */}
         <div className="w-full sm:w-auto flex items-center justify-end gap-2 pt-2.5 sm:pt-0 border-t border-slate-100 sm:border-0">
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-[4px] px-2 py-1 h-8">
-            <Calendar className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
-            >
-              {availableMonths.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonthLabel(m)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <FilterSelect
+            value={selectedMonth}
+            onChange={(val) => setSelectedMonth(val)}
+            options={availableMonths.map((m) => ({
+              value: m,
+              label: formatMonthLabel(m),
+            }))}
+            prefixIcon={<Calendar className="w-3.5 h-3.5" />}
+            size="default"
+            align="end"
+          />
 
           <button
             onClick={isAdmin ? openCreateModal : () => setShowAuthModal(true)}
@@ -370,18 +367,29 @@ export default function PlansTab({
 
       {/* MODAL CREATE / EDIT PLAN */}
       {(isCreating || editingPlan) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-[6px] w-full max-w-md p-5 shadow-xl relative">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => {
+            setIsCreating(false);
+            setEditingPlan(null);
+          }}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-[6px] w-full max-w-md p-5 shadow-xl relative animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-semibold text-slate-900 text-sm">
                 {isCreating ? 'Add New Plan' : 'Edit Financial Plan'}
               </h3>
               <button
+                type="button"
                 onClick={() => {
                   setIsCreating(false);
                   setEditingPlan(null);
                 }}
-                className="p-1 rounded-[4px] text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 -mr-1 rounded-[6px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center"
+                title="Close"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -403,29 +411,29 @@ export default function PlansTab({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="text-xs text-slate-600 font-medium block mb-1">Plan Type</label>
-                  <select
+                  <FilterSelect
                     value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                    className="w-full h-8 bg-white border border-slate-300 rounded-[4px] px-2 text-slate-900 text-xs focus:outline-none focus:border-[#0078d4]"
-                  >
-                    <option value="budget">Monthly Budget Cap</option>
-                    <option value="goal">Savings Goal</option>
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, type: val })}
+                    options={[
+                      { value: 'budget', label: 'Monthly Budget Cap' },
+                      { value: 'goal', label: 'Savings Goal' },
+                    ]}
+                    size="default"
+                    align="start"
+                    triggerClassName="w-full justify-between"
+                  />
                 </div>
 
                 <div>
                   <label className="text-xs text-slate-600 font-medium block mb-1">Associated Category</label>
-                  <select
+                  <FilterSelect
                     value={formData.category_tag}
-                    onChange={(e) => setFormData({ ...formData, category_tag: e.target.value })}
-                    className="w-full h-8 bg-white border border-slate-300 rounded-[4px] px-2 text-slate-900 text-xs focus:outline-none focus:border-[#0078d4]"
-                  >
-                    {CATEGORY_TAGS.map((cat) => (
-                      <option key={cat.value} value={cat.value}>
-                        {cat.label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, category_tag: val })}
+                    options={CATEGORY_TAGS}
+                    size="default"
+                    align="end"
+                    triggerClassName="w-full justify-between"
+                  />
                 </div>
               </div>
 

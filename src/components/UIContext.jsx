@@ -7,7 +7,7 @@ export function UIProvider({ children }) {
   // Toast state
   const [toasts, setToasts] = useState([]);
 
-  const addToast = useCallback((type, message, duration = 3500) => {
+  const addToast = useCallback((type, message, duration = 2200) => {
     const id = Date.now() + Math.random().toString(36).substring(2, 7);
     setToasts((prev) => [...prev, { id, type, message }]);
 
@@ -61,38 +61,36 @@ export function UIProvider({ children }) {
     <UIContext.Provider value={{ toast, confirm }}>
       {children}
 
-      {/* TOAST CONTAINER */}
-      <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0">
+      {/* TOAST CONTAINER (Compact pill floating at top center on mobile, top right on desktop) */}
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-[9999] flex flex-col items-center sm:items-end gap-1.5 pointer-events-none max-w-[90vw]">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-2.5 p-3 rounded-[6px] border shadow-lg bg-white transition-all transform animate-in fade-in slide-in-from-top-2 duration-200 ${
+            className={`pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full border shadow-md bg-white text-xs font-semibold whitespace-nowrap transition-all transform animate-in fade-in slide-in-from-top-2 duration-150 ${
               t.type === 'success'
-                ? 'border-emerald-200 text-slate-800'
+                ? 'border-emerald-200 text-emerald-800'
                 : t.type === 'error'
-                ? 'border-red-200 text-slate-800'
+                ? 'border-red-200 text-red-800'
                 : 'border-slate-200 text-slate-800'
             }`}
           >
             {t.type === 'success' && (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
             )}
             {t.type === 'error' && (
-              <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+              <AlertCircle className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
             )}
             {t.type === 'info' && (
-              <Info className="w-4 h-4 text-[#0078d4] flex-shrink-0 mt-0.5" />
+              <Info className="w-3.5 h-3.5 text-[#0078d4] flex-shrink-0" />
             )}
 
-            <div className="text-xs font-medium flex-1 leading-snug">
-              {t.message}
-            </div>
+            <span className="text-xs font-medium">{t.message}</span>
 
             <button
               onClick={() => removeToast(t.id)}
-              className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors"
+              className="text-slate-400 hover:text-slate-600 p-0.5 rounded-full transition-colors ml-0.5 cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
           </div>
         ))}
@@ -108,7 +106,16 @@ export function UIProvider({ children }) {
             className="bg-white border border-slate-200 rounded-[8px] max-w-sm w-full p-5 shadow-2xl relative animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start gap-3">
+            <button
+              type="button"
+              onClick={confirmDialog.onCancel}
+              className="absolute top-3 right-3 p-1.5 rounded-[6px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              title="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-start gap-3 pr-6">
               <div
                 className={`p-2 rounded-full flex-shrink-0 ${
                   confirmDialog.variant === 'danger'

@@ -16,13 +16,13 @@ import {
   Gamepad2,
   DollarSign,
   Tag,
-  Calendar,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
 import { formatRupiah, getLocalDateString } from '../lib/moneyEngine';
 import { useUI } from './UIContext';
 import { useAuth } from './AuthContext';
+import { FilterSelect } from '@/components/ui/dropdown-menu';
 
 const CATEGORY_ICONS = {
   makanan: Utensils,
@@ -137,7 +137,7 @@ export default function TransactionsTab({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.amount || Number(formData.amount) <= 0) {
-      toast.error('Amount must be greater than 0.');
+      toast.error('Invalid amount');
       return;
     }
 
@@ -154,14 +154,14 @@ export default function TransactionsTab({
       if (isCreating) {
         await onCreateTransaction(payload);
         setIsCreating(false);
-        toast.success('Transaction added successfully!');
+        toast.success('Added');
       } else if (editingTrx) {
         await onUpdateTransaction(editingTrx.id, payload);
         setEditingTrx(null);
-        toast.success('Transaction updated successfully!');
+        toast.success('Updated');
       }
-    } catch (err) {
-      toast.error('Failed to save transaction: ' + err.message);
+    } catch {
+      toast.error('Failed');
     } finally {
       setSubmitting(false);
     }
@@ -180,9 +180,9 @@ export default function TransactionsTab({
     setDeletingId(id);
     try {
       await onDeleteTransaction(id);
-      toast.success('Transaction deleted successfully!');
-    } catch (err) {
-      toast.error('Failed to delete transaction: ' + err.message);
+      toast.success('Deleted');
+    } catch {
+      toast.error('Failed');
     } finally {
       setDeletingId(null);
     }
@@ -223,18 +223,18 @@ export default function TransactionsTab({
         <div className="flex items-center justify-between gap-2">
           {/* Category Dropdown */}
           <div className="flex-1 min-w-0">
-            <select
+            <FilterSelect
               value={selectedCat}
-              onChange={(e) => setSelectedCat(e.target.value)}
-              className="w-full h-8 bg-slate-50 border border-slate-200 rounded-[4px] px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0078d4]"
-            >
-              <option value="all">All Categories</option>
-              {CATEGORIES_LIST.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedCat(val)}
+              options={[
+                { value: 'all', label: 'All Categories' },
+                ...CATEGORIES_LIST,
+              ]}
+              size="default"
+              align="start"
+              triggerClassName="w-full justify-between"
+              contentClassName="w-full min-w-[12rem]"
+            />
           </div>
 
           {/* Filter Type Pills */}
@@ -396,18 +396,29 @@ export default function TransactionsTab({
 
       {/* MODAL CREATE / EDIT TRANSACTION */}
       {(isCreating || editingTrx) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-[6px] w-full max-w-md p-5 shadow-xl relative">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => {
+            setIsCreating(false);
+            setEditingTrx(null);
+          }}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-[6px] w-full max-w-md p-5 shadow-xl relative animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-semibold text-slate-900 text-sm">
                 {isCreating ? 'Add Transaction' : 'Edit Transaction'}
               </h3>
               <button
+                type="button"
                 onClick={() => {
                   setIsCreating(false);
                   setEditingTrx(null);
                 }}
-                className="p-1 rounded-[4px] text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 -mr-1 rounded-[6px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center"
+                title="Close"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -463,17 +474,18 @@ export default function TransactionsTab({
               {/* Category */}
               <div>
                 <label className="text-xs text-slate-600 font-medium block mb-1">Category</label>
-                <select
+                <FilterSelect
                   value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full h-8 bg-white border border-slate-300 rounded-[4px] px-2 text-slate-900 text-xs focus:outline-none focus:border-[#0078d4]"
-                >
-                  {CATEGORIES_LIST.map((cat) => (
-                    <option key={cat.value} value={cat.value}>
-                      {cat.label} ({cat.value})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setFormData({ ...formData, category: val })}
+                  options={CATEGORIES_LIST.map((cat) => ({
+                    value: cat.value,
+                    label: `${cat.label} (${cat.value})`,
+                  }))}
+                  size="default"
+                  align="start"
+                  triggerClassName="w-full justify-between"
+                  contentClassName="w-full min-w-[12rem]"
+                />
               </div>
 
               {/* Description */}

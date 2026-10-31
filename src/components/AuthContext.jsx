@@ -7,7 +7,10 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   // Default is 'user' (false = read-only mode)
   const [isAdmin, setIsAdmin] = useState(() => {
-    return localStorage.getItem('devi_finance_role') === 'admin';
+    return (
+      localStorage.getItem('anndevinance_role') === 'admin' ||
+      localStorage.getItem('devi_finance_role') === 'admin'
+    );
   });
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [inputPassword, setInputPassword] = useState('');
@@ -19,20 +22,21 @@ export function AuthProvider({ children }) {
     e.preventDefault();
     if (inputPassword === adminPassword) {
       setIsAdmin(true);
-      localStorage.setItem('devi_finance_role', 'admin');
+      localStorage.setItem('anndevinance_role', 'admin');
       setShowAuthModal(false);
       setInputPassword('');
-      toast.success('Admin mode unlocked! CRUD operations enabled.');
+      toast.success('Admin Unlocked');
     } else {
-      toast.error('Incorrect admin password.');
+      toast.error('Failed');
     }
   };
 
   const handleLogout = () => {
     setIsAdmin(false);
+    localStorage.removeItem('anndevinance_role');
     localStorage.removeItem('devi_finance_role');
     setShowAuthModal(false);
-    toast.info('Switched back to read-only User mode.');
+    toast.info('User Mode');
   };
 
   return (
@@ -86,11 +90,13 @@ export function AuthProvider({ children }) {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setShowAuthModal(false);
                   setInputPassword('');
                 }}
-                className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors"
+                className="p-1.5 -mr-1 rounded-[6px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center"
+                title="Close"
               >
                 <X className="w-4 h-4" />
               </button>

@@ -1,6 +1,14 @@
 @import "tailwindcss";
 
 @layer base {
+  * {
+    -webkit-tap-highlight-color: transparent !important;
+  }
+
+  *:focus:not(:focus-visible) {
+    outline: none !important;
+  }
+
   body {
     background-color: #f8fafc;
     color: #0f172a;
@@ -8,6 +16,27 @@
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
   }
+
+  button, a, input, select, textarea, [role="button"], [tabindex] {
+    -webkit-tap-highlight-color: transparent !important;
+  }
+}
+
+/* Remove default mobile browser tap focus outlines on SVG and Recharts charts */
+.recharts-surface,
+.recharts-wrapper,
+.recharts-surface *,
+svg,
+svg *,
+rect,
+path {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  user-select: none;
+}
+
+.recharts-bar-cursor {
+  cursor: pointer !important;
 }
 
 /* Custom minimal slim scrollbar for Microsoft clean look */

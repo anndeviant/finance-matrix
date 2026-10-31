@@ -18,7 +18,7 @@ export default function Header({ meta, health, onRefresh, loading }) {
             <Wallet className="w-4 h-4 text-white" />
           </div>
           <div>
-            <h1 className="font-semibold text-slate-900 text-sm tracking-tight">Devi Finance</h1>
+            <h1 className="font-semibold text-slate-900 text-sm tracking-tight">AnnDeVinance</h1>
             <p className="text-[11px] text-slate-500 hidden sm:block">
               {meta.monthName} {meta.year} · Day {meta.currentDay} of {meta.totalDays}
             </p>

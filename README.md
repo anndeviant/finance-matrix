@@ -1,4 +1,4 @@
-# Devi Finance Dashboard (Kost Edition) 🏡
+# AnnDeVinance Dashboard (Kost Edition) 🏡
 
 Dashboard laporan keuangan pribadi berbasis web untuk anak kost, dilengkapi sistem **Money Management** (Health Indicator: Aman, Waspada, Kritis), pelacak **5 Plan Anggaran Kost**, dan visualisasi statistik real-time dari Supabase.
 
@@ -49,5 +49,5 @@ Buka browser Anda di `http://localhost:5173`.
 ```bash
 cd dashboard
 npm run build
-npx wrangler pages deploy dist --project-name devi-finance
+npx wrangler pages deploy dist --project-name anndevinance
 ```

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -23,7 +23,18 @@ import {
   YAxis,
   CartesianGrid,
 } from 'recharts';
-import { formatRupiah, formatCompactRupiah, getLocalDateString } from '../lib/moneyEngine';
+import { formatRupiah, getLocalDateString } from '../lib/moneyEngine';
+import { FilterSelect } from '@/components/ui/dropdown-menu';
+
+const RANGE_OPTIONS = [
+  { value: 'today', label: 'Today' },
+  { value: '1w', label: 'This Week' },
+  { value: '1m', label: 'This Month' },
+  { value: '3m', label: '3 Months' },
+  { value: '6m', label: '6 Months' },
+  { value: '1y', label: '1 Year' },
+  { value: 'all', label: 'All Time' },
+];
 
 const CATEGORY_COLORS = {
   makanan: '#f59e0b',       // Amber
@@ -110,6 +121,28 @@ export default function OverviewTab({
   // State Drill-Down Interaktif saat klik chart
   const [drilldownCategory, setDrilldownCategory] = useState(null);
   const [drilldownDate, setDrilldownDate] = useState(null);
+  const lastTrendClickRef = useRef(0);
+
+  // Handler klik fleksibel: bisa diklik pada batang biru ATAU pada kolom abu-abu di sekitarnya
+  const handleTrendClick = (dataOrState) => {
+    const now = Date.now();
+    if (now - lastTrendClickRef.current < 150) return;
+    lastTrendClickRef.current = now;
+
+    let entry = null;
+    if (dataOrState?.activePayload?.[0]?.payload) {
+      entry = dataOrState.activePayload[0].payload;
+    } else if (dataOrState?.activeTooltipIndex !== undefined && trendData[dataOrState.activeTooltipIndex]) {
+      entry = trendData[dataOrState.activeTooltipIndex];
+    } else if (dataOrState?.fullDate) {
+      entry = dataOrState;
+    }
+
+    if (entry && entry.fullDate) {
+      setDrilldownDate((prev) => (prev === entry.fullDate ? null : entry.fullDate));
+      setDrilldownCategory(null);
+    }
+  };
 
   // Helper: format 'YYYY-MM' -> 'Oct 2026'
   const formatMonthLabel = (mKey) => {
@@ -239,13 +272,75 @@ export default function OverviewTab({
     }
   }, [filteredTransactions, selectedRange]);
 
-  // Rata-rata harian pengeluaran pada periode terfilter
-  const averageDailyExpense = useMemo(() => {
-    if (selectedRange === 'today') return stats.totalExpense; // 1 hari
-    if (selectedRange === '1w') return stats.totalExpense > 0 ? Math.round(stats.totalExpense / 7) : 0;
-    const daysCount = trendData.length || 1;
-    return stats.totalExpense > 0 ? Math.round(stats.totalExpense / daysCount) : 0;
-  }, [stats.totalExpense, trendData, selectedRange]);
+  // Rata-rata pengeluaran dinamis sesuai periode terfilter (Harian / Bulanan)
+  const avgSpendInfo = useMemo(() => {
+    if (selectedRange === 'today') {
+      return {
+        title: "Today's Spend",
+        amount: stats.totalExpense,
+        subtitle: 'Total expenses today',
+      };
+    }
+
+    if (selectedRange === '1w') {
+      const daily = stats.totalExpense > 0 ? Math.round(stats.totalExpense / 7) : 0;
+      return {
+        title: 'Avg. Daily Spend',
+        amount: daily,
+        subtitle: 'Per day · last 7 days',
+      };
+    }
+
+    if (selectedRange === '1m') {
+      const [year, month] = selectedMonth.split('-').map(Number);
+      const now = new Date();
+      const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const days = isCurrentMonth ? Math.min(now.getDate(), daysInMonth) : daysInMonth;
+      const daily = stats.totalExpense > 0 ? Math.round(stats.totalExpense / Math.max(1, days)) : 0;
+      return {
+        title: 'Avg. Daily Spend',
+        amount: daily,
+        subtitle: `Per day · ${isCurrentMonth ? `Day 1-${days}` : `${days} days`}`,
+      };
+    }
+
+    if (selectedRange === '3m') {
+      const monthly = stats.totalExpense > 0 ? Math.round(stats.totalExpense / 3) : 0;
+      return {
+        title: 'Avg. Monthly Spend',
+        amount: monthly,
+        subtitle: 'Per month · last 3 months',
+      };
+    }
+
+    if (selectedRange === '6m') {
+      const monthly = stats.totalExpense > 0 ? Math.round(stats.totalExpense / 6) : 0;
+      return {
+        title: 'Avg. Monthly Spend',
+        amount: monthly,
+        subtitle: 'Per month · last 6 months',
+      };
+    }
+
+    if (selectedRange === '1y') {
+      const monthly = stats.totalExpense > 0 ? Math.round(stats.totalExpense / 12) : 0;
+      return {
+        title: 'Avg. Monthly Spend',
+        amount: monthly,
+        subtitle: 'Per month · last 1 year',
+      };
+    }
+
+    // 'all'
+    const monthsCount = Math.max(1, trendData.length || 1);
+    const monthly = stats.totalExpense > 0 ? Math.round(stats.totalExpense / monthsCount) : 0;
+    return {
+      title: 'Avg. Monthly Spend',
+      amount: monthly,
+      subtitle: `Per month · ${monthsCount} months recorded`,
+    };
+  }, [selectedRange, selectedMonth, stats.totalExpense, trendData]);
 
   // Transaksi untuk Plan Monitoring (berdasarkan planMonth)
   const planTransactions = useMemo(() => {
@@ -272,19 +367,50 @@ export default function OverviewTab({
     return planExpenseMap[plan.category_tag] || 0;
   };
 
-  // Transaksi untuk Drill-Down Detail
+  // Transaksi untuk Drill-Down Detail (Harian atau Bulanan)
   const drilldownList = useMemo(() => {
     if (!drilldownCategory && !drilldownDate) return [];
 
     return filteredTransactions.filter((t) => {
       if (drilldownCategory && t.category !== drilldownCategory) return false;
-      if (drilldownDate && t.trx_date !== drilldownDate) return false;
+      if (drilldownDate) {
+        const tDate = t.trx_date || '';
+        if (drilldownDate.length === 7) {
+          // Mode bulanan (YYYY-MM)
+          if (!tDate.startsWith(drilldownDate)) return false;
+        } else {
+          // Mode harian (YYYY-MM-DD)
+          if (tDate !== drilldownDate) return false;
+        }
+      }
       return true;
     });
   }, [filteredTransactions, drilldownCategory, drilldownDate]);
 
-  const drilldownTotal = useMemo(() => {
-    return drilldownList.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+  const drilldownStats = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    let incomeCount = 0;
+    let expenseCount = 0;
+
+    drilldownList.forEach((t) => {
+      const amt = Number(t.amount || 0);
+      if (t.type === 'income') {
+        income += amt;
+        incomeCount++;
+      } else {
+        expense += amt;
+        expenseCount++;
+      }
+    });
+
+    return {
+      income,
+      expense,
+      incomeCount,
+      expenseCount,
+      totalCount: drilldownList.length,
+    };
   }, [drilldownList]);
 
   // Quick pills pengeluaran kost
@@ -308,52 +434,32 @@ export default function OverviewTab({
         </div>
 
         {selectedRange === '1m' && (
-          <select
+          <FilterSelect
             value={selectedMonth}
-            onChange={(e) => {
-              setSelectedMonth(e.target.value);
-              setPlanMonth(e.target.value);
+            onChange={(val) => {
+              setSelectedMonth(val);
+              setPlanMonth(val);
             }}
-            className="h-7 text-xs bg-white border border-slate-200 rounded-[4px] px-2 pr-5 font-medium text-slate-800 shadow-xs focus:outline-none focus:border-[#0078d4] appearance-none cursor-pointer"
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-              backgroundRepeat: 'no-repeat',
-              backgroundPosition: 'right 5px center'
-            }}
-          >
-            {availableMonths.map((m) => (
-              <option key={m} value={m}>
-                {formatMonthLabel(m)}
-              </option>
-            ))}
-          </select>
+            options={availableMonths.map((m) => ({
+              value: m,
+              label: formatMonthLabel(m),
+            }))}
+            align="end"
+          />
         )}
 
-        <select
+        <FilterSelect
           value={selectedRange}
-          onChange={(e) => {
-            const val = e.target.value;
+          onChange={(val) => {
             setSelectedRange(val);
             if (val === '1m') {
               setSelectedMonth(currentMonthKey);
               setPlanMonth(currentMonthKey);
             }
           }}
-          className="h-7 text-xs bg-white border border-slate-200 rounded-[4px] px-2 pr-6 font-semibold text-slate-800 shadow-xs focus:outline-none focus:border-[#0078d4] appearance-none cursor-pointer"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-            backgroundRepeat: 'no-repeat',
-            backgroundPosition: 'right 6px center'
-          }}
-        >
-          <option value="today">Today</option>
-          <option value="1w">This Week</option>
-          <option value="1m">This Month</option>
-          <option value="3m">3 Months</option>
-          <option value="6m">6 Months</option>
-          <option value="1y">1 Year</option>
-          <option value="all">All Time</option>
-        </select>
+          options={RANGE_OPTIONS}
+          align="end"
+        />
       </div>
 
       {/* 2. 4 KARTU STATISTIK (KPI) DI PALING ATAS */}
@@ -411,33 +517,19 @@ export default function OverviewTab({
           </div>
         </div>
 
-        {/* Card 4: Avg. Daily Spend */}
+        {/* Card 4: Avg. Daily / Monthly Spend (Dynamic) */}
         <div className="bg-white border border-slate-200 rounded-[6px] p-3 relative overflow-hidden shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-xs font-medium">Avg. Daily Spend</span>
+            <span className="text-xs font-medium">{avgSpendInfo.title}</span>
             <div className="p-1 rounded-[4px] bg-slate-100 text-slate-700">
               <CreditCard className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-            {selectedRange === 'today'
-              ? formatRupiah(stats.totalExpense)
-              : formatRupiah(averageDailyExpense)}
+            {formatRupiah(avgSpendInfo.amount)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            {selectedRange === 'today'
-              ? 'Today\'s expenses'
-              : selectedRange === '1w'
-              ? 'Per day · last 7 days'
-              : selectedRange === '1m'
-              ? `Per day · ${trendData.length} active days`
-              : selectedRange === '3m'
-              ? 'Per day · 3 months'
-              : selectedRange === '6m'
-              ? 'Per day · 6 months'
-              : selectedRange === '1y'
-              ? 'Per day · 1 year'
-              : 'Per day · all time'}
+            {avgSpendInfo.subtitle}
           </div>
         </div>
       </div>
@@ -490,7 +582,7 @@ export default function OverviewTab({
                 </h3>
                 {drilldownDate && (
                   <span className="text-[10px] bg-blue-50 text-[#0078d4] border border-blue-200 px-1.5 py-0.2 rounded font-semibold">
-                    Day {drilldownDate.slice(8, 10)}
+                    {drilldownDate.length === 7 ? formatMonthLabel(drilldownDate) : `Day ${drilldownDate.slice(8, 10)}`}
                   </span>
                 )}
               </div>
@@ -508,7 +600,12 @@ export default function OverviewTab({
           ) : (
             <div className="h-48 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart
+                  data={trendData}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                  onClick={handleTrendClick}
+                  className="cursor-pointer"
+                >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="label" stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} />
                   <YAxis
@@ -519,6 +616,7 @@ export default function OverviewTab({
                     axisLine={false}
                   />
                   <Tooltip
+                    cursor={{ fill: 'rgba(241, 245, 249, 0.75)', cursor: 'pointer' }}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       borderColor: '#e2e8f0',
@@ -530,7 +628,9 @@ export default function OverviewTab({
                     formatter={(val) => [formatRupiah(val), 'Expenses']}
                     labelFormatter={(label, payload) => {
                       if (payload && payload.length > 0) {
-                        return `Date: ${payload[0].payload.fullDate}`;
+                        const fd = payload[0].payload.fullDate;
+                        if (fd && fd.length === 7) return `Month: ${formatMonthLabel(fd)}`;
+                        return `Date: ${fd}`;
                       }
                       return label;
                     }}
@@ -538,15 +638,16 @@ export default function OverviewTab({
                   <Bar
                     dataKey="expense"
                     cursor="pointer"
-                    onClick={(entry) => {
-                      if (entry && entry.fullDate) {
-                        setDrilldownDate(entry.fullDate);
-                        setDrilldownCategory(null);
-                      }
-                    }}
-                    fill="#0078d4"
+                    onClick={handleTrendClick}
                     radius={[2, 2, 0, 0]}
-                  />
+                  >
+                    {trendData.map((entry) => (
+                      <Cell
+                        key={entry.fullDate}
+                        fill={drilldownDate === entry.fullDate ? '#106ebe' : '#0078d4'}
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -655,10 +756,24 @@ export default function OverviewTab({
               <h3 className="font-semibold text-slate-900 text-xs sm:text-sm">
                 {drilldownCategory
                   ? `Category Details: ${CATEGORY_LABELS[drilldownCategory] || drilldownCategory}`
+                  : drilldownDate?.length === 7
+                  ? `Transactions in ${formatMonthLabel(drilldownDate)}`
                   : `Transactions on ${drilldownDate}`}
               </h3>
               <span className="text-[11px] text-slate-500">
-                ({drilldownList.length} transactions • Total: <strong className="text-slate-800">{formatRupiah(drilldownTotal)}</strong>)
+                {drilldownStats.income > 0 && drilldownStats.expense > 0 ? (
+                  <>
+                    ({drilldownStats.totalCount} trxs • Expense: <strong className="text-slate-900">{formatRupiah(drilldownStats.expense)}</strong> • Income: <strong className="text-emerald-600">+{formatRupiah(drilldownStats.income)}</strong>)
+                  </>
+                ) : drilldownStats.expense > 0 ? (
+                  <>
+                    ({drilldownStats.totalCount} expenses • Total: <strong className="text-slate-900">{formatRupiah(drilldownStats.expense)}</strong>)
+                  </>
+                ) : (
+                  <>
+                    ({drilldownStats.totalCount} transactions • Total: <strong className="text-emerald-600">{formatRupiah(drilldownStats.income)}</strong>)
+                  </>
+                )}
               </span>
             </div>
 
@@ -727,17 +842,15 @@ export default function OverviewTab({
           {/* Month Selector */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <span className="text-[11px] text-slate-500 font-medium">Month:</span>
-            <select
+            <FilterSelect
               value={planMonth}
-              onChange={(e) => setPlanMonth(e.target.value)}
-              className="h-7 text-xs bg-slate-50 border border-slate-200 rounded-[4px] px-2 font-medium text-slate-800 focus:outline-none focus:border-[#0078d4]"
-            >
-              {availableMonths.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonthLabel(m)}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setPlanMonth(val)}
+              options={availableMonths.map((m) => ({
+                value: m,
+                label: formatMonthLabel(m),
+              }))}
+              align="end"
+            />
           </div>
         </div>
 

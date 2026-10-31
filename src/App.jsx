@@ -205,7 +205,7 @@ export default function App() {
 
       {/* FOOTER */}
       <footer className="mt-auto border-t border-slate-200 pt-6 pb-2 text-center text-slate-400 text-xs">
-        <p>Devi Finance Agent • Personal Financial Dashboard</p>
+        <p>AnnDeVinance Agent • Personal Financial Dashboard</p>
       </footer>
     </div>
   );

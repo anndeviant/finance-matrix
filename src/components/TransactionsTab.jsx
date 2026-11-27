@@ -6,16 +6,6 @@ import {
   Trash2,
   Check,
   X,
-  Home,
-  Utensils,
-  ShoppingBag,
-  Shirt,
-  Car,
-  Receipt,
-  HeartPulse,
-  Gamepad2,
-  DollarSign,
-  Tag,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -23,38 +13,9 @@ import { formatRupiah, getLocalDateString } from '../lib/moneyEngine';
 import { useUI } from './UIContext';
 import { useAuth } from './AuthContext';
 import { FilterSelect } from '@/components/ui/dropdown-menu';
+import { CATEGORIES, getCategory, categoriesForType } from '../lib/categories';
 
-const CATEGORY_ICONS = {
-  makanan: Utensils,
-  kost: Home,
-  keperluan_kost: ShoppingBag,
-  laundry: Shirt,
-  transportasi: Car,
-  belanja: ShoppingBag,
-  tagihan: Receipt,
-  kesehatan: HeartPulse,
-  hiburan: Gamepad2,
-  gaji: DollarSign,
-  freelance: DollarSign,
-  bonus: DollarSign,
-  lainnya: Tag,
-};
-
-const CATEGORIES_LIST = [
-  { value: 'makanan', label: 'Food & Dining', defaultType: 'expense' },
-  { value: 'kost', label: 'Rent & Electricity', defaultType: 'expense' },
-  { value: 'keperluan_kost', label: 'Room Supplies', defaultType: 'expense' },
-  { value: 'laundry', label: 'Laundry', defaultType: 'expense' },
-  { value: 'transportasi', label: 'Transport & Fuel', defaultType: 'expense' },
-  { value: 'belanja', label: 'Shopping', defaultType: 'expense' },
-  { value: 'tagihan', label: 'Bills & Internet', defaultType: 'expense' },
-  { value: 'kesehatan', label: 'Health & Medical', defaultType: 'expense' },
-  { value: 'hiburan', label: 'Entertainment', defaultType: 'expense' },
-  { value: 'gaji', label: 'Primary Salary', defaultType: 'income' },
-  { value: 'freelance', label: 'Freelance & Side Gig', defaultType: 'income' },
-  { value: 'bonus', label: 'Bonus & Rewards', defaultType: 'income' },
-  { value: 'lainnya', label: 'Other', defaultType: 'expense' },
-];
+const CATEGORIES_LIST = CATEGORIES.map(({ value, label }) => ({ value, label }));
 
 export default function TransactionsTab({
   transactions,
@@ -91,7 +52,9 @@ export default function TransactionsTab({
     if (search.trim()) {
       const q = search.toLowerCase();
       const descMatch = (t.description || '').toLowerCase().includes(q);
-      const catMatch = (t.category || '').toLowerCase().includes(q);
+      const catMatch =
+        (t.category || '').toLowerCase().includes(q) ||
+        getCategory(t.category).label.toLowerCase().includes(q);
       return descMatch || catMatch;
     }
     return true;
@@ -200,7 +163,7 @@ export default function TransactionsTab({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search transactions (food, rent, laundry)..."
+              placeholder="Search transactions (food, rent, skincare)..."
               className="w-full h-8 bg-slate-50 border border-slate-200 rounded-[4px] pl-8 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0078d4] focus:bg-white"
             />
           </div>
@@ -276,7 +239,7 @@ export default function TransactionsTab({
         ) : (
           paginatedTransactions.map((trx) => {
             const isIncome = trx.type === 'income';
-            const IconComp = CATEGORY_ICONS[trx.category] || Tag;
+            const IconComp = getCategory(trx.category).icon;
 
             return (
               <div
@@ -299,7 +262,7 @@ export default function TransactionsTab({
                       {trx.description || 'No description'}
                     </div>
                     <div className="text-[11px] font-medium text-slate-600 capitalize mt-0.5">
-                      {(trx.category || 'lainnya').replace('_', ' ')}
+                      {getCategory(trx.category).label}
                     </div>
                     <div className="text-[10px] text-slate-400 mt-0.5">
                       {trx.trx_date}
@@ -431,7 +394,7 @@ export default function TransactionsTab({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setFormData({ ...formData, type: 'expense' })}
+                    onClick={() => setFormData({ ...formData, type: 'expense', category: 'makanan' })}
                     className={`py-1.5 px-3 rounded-[4px] text-xs font-semibold border transition-colors ${
                       formData.type === 'expense'
                         ? 'bg-red-50 text-red-700 border-red-300'
@@ -442,7 +405,7 @@ export default function TransactionsTab({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFormData({ ...formData, type: 'income' })}
+                    onClick={() => setFormData({ ...formData, type: 'income', category: 'gaji' })}
                     className={`py-1.5 px-3 rounded-[4px] text-xs font-semibold border transition-colors ${
                       formData.type === 'income'
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
@@ -477,7 +440,7 @@ export default function TransactionsTab({
                 <FilterSelect
                   value={formData.category}
                   onChange={(val) => setFormData({ ...formData, category: val })}
-                  options={CATEGORIES_LIST.map((cat) => ({
+                  options={categoriesForType(formData.type).map((cat) => ({
                     value: cat.value,
                     label: `${cat.label} (${cat.value})`,
                   }))}

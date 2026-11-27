@@ -6,7 +6,7 @@ import {
   CreditCard,
   Home,
   Utensils,
-  Shirt,
+  ShoppingBag,
   Target,
   Calendar,
   X,
@@ -25,6 +25,7 @@ import {
 } from 'recharts';
 import { formatRupiah, getLocalDateString } from '../lib/moneyEngine';
 import { FilterSelect } from '@/components/ui/dropdown-menu';
+import { getCategory } from '../lib/categories';
 
 const RANGE_OPTIONS = [
   { value: 'today', label: 'Today' },
@@ -36,37 +37,6 @@ const RANGE_OPTIONS = [
   { value: 'all', label: 'All Time' },
 ];
 
-const CATEGORY_COLORS = {
-  makanan: '#f59e0b',       // Amber
-  kost: '#0078d4',          // Microsoft Blue
-  keperluan_kost: '#0891b2',// Cyan
-  laundry: '#7c3aed',       // Violet
-  transportasi: '#2563eb',  // Blue
-  belanja: '#db2777',       // Pink
-  tagihan: '#059669',       // Emerald
-  kesehatan: '#dc2626',     // Red
-  hiburan: '#ea580c',       // Orange
-  gaji: '#16a34a',          // Green
-  freelance: '#0d9488',     // Teal
-  bonus: '#ca8a04',         // Yellow
-  lainnya: '#64748b',       // Slate
-};
-
-const CATEGORY_LABELS = {
-  makanan: 'Food & Dining',
-  kost: 'Rent & Electricity',
-  keperluan_kost: 'Room Supplies',
-  laundry: 'Laundry',
-  transportasi: 'Transport & Fuel',
-  belanja: 'Shopping',
-  tagihan: 'Bills & Internet',
-  kesehatan: 'Health & Medical',
-  hiburan: 'Entertainment',
-  gaji: 'Primary Salary',
-  freelance: 'Freelance & Side Gig',
-  bonus: 'Bonus & Rewards',
-  lainnya: 'Other',
-};
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -231,10 +201,10 @@ export default function OverviewTab({
   const categoryData = useMemo(() => {
     return Object.entries(categoryMap)
       .map(([cat, amount]) => ({
-        name: CATEGORY_LABELS[cat] || cat,
+        name: getCategory(cat).label,
         key: cat,
         value: amount,
-        color: CATEGORY_COLORS[cat] || '#64748b',
+        color: getCategory(cat).color,
       }))
       .sort((a, b) => b.value - a.value);
   }, [categoryMap]);
@@ -358,14 +328,7 @@ export default function OverviewTab({
     return map;
   }, [planTransactions]);
 
-  const getPlanActual = (plan) => {
-    if (plan.category_tag === 'kost') return planExpenseMap['kost'] || 0;
-    if (plan.category_tag === 'makanan') return planExpenseMap['makanan'] || 0;
-    if (plan.category_tag === 'keperluan_kost') {
-      return (planExpenseMap['keperluan_kost'] || 0) + (planExpenseMap['laundry'] || 0);
-    }
-    return planExpenseMap[plan.category_tag] || 0;
-  };
+  const getPlanActual = (plan) => planExpenseMap[plan.category_tag] || 0;
 
   // Transaksi untuk Drill-Down Detail (Harian atau Bulanan)
   const drilldownList = useMemo(() => {
@@ -416,7 +379,7 @@ export default function OverviewTab({
   // Quick pills pengeluaran kost
   const kostExpense = categoryMap['kost'] || 0;
   const makanExpense = categoryMap['makanan'] || 0;
-  const keperluanExpense = (categoryMap['keperluan_kost'] || 0) + (categoryMap['laundry'] || 0);
+  const keperluanExpense = categoryMap['kebutuhan'] || 0;
 
   // Reset drilldown
   const resetDrilldown = () => {
@@ -561,8 +524,8 @@ export default function OverviewTab({
         {/* Others */}
         <div className="bg-white border border-slate-200 rounded-[6px] p-2 sm:p-2.5 shadow-xs flex flex-col justify-center">
           <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
-            <Shirt className="w-3 h-3 text-cyan-600 flex-shrink-0" />
-            <span>Others</span>
+            <ShoppingBag className="w-3 h-3 text-cyan-600 flex-shrink-0" />
+            <span>Needs</span>
           </div>
           <div className="text-xs sm:text-sm font-bold text-slate-900 mt-1 tracking-tight truncate">
             {formatRupiah(keperluanExpense)}
@@ -755,7 +718,7 @@ export default function OverviewTab({
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-semibold text-slate-900 text-xs sm:text-sm">
                 {drilldownCategory
-                  ? `Category Details: ${CATEGORY_LABELS[drilldownCategory] || drilldownCategory}`
+                  ? `Category Details: ${getCategory(drilldownCategory).label}`
                   : drilldownDate?.length === 7
                   ? `Transactions in ${formatMonthLabel(drilldownDate)}`
                   : `Transactions on ${drilldownDate}`}
@@ -800,7 +763,7 @@ export default function OverviewTab({
                       {trx.description || 'No description'}
                     </div>
                     <div className="text-[11px] sm:text-xs text-slate-500 capitalize mt-0.5">
-                      {CATEGORY_LABELS[trx.category] || (trx.category || 'other').replace('_', ' ')}
+                      {getCategory(trx.category).label}
                     </div>
                   </div>
 

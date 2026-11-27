@@ -18,6 +18,7 @@ import { formatRupiah } from '../lib/moneyEngine';
 import { useUI } from './UIContext';
 import { useAuth } from './AuthContext';
 import { FilterSelect } from '@/components/ui/dropdown-menu';
+import { EXPENSE_CATEGORIES, GOAL_TAGS } from '../lib/categories';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -34,18 +35,8 @@ const ICON_MAP = {
 };
 
 const CATEGORY_TAGS = [
-  { value: 'makanan', label: 'Food & Dining' },
-  { value: 'kost', label: 'Rent & Electricity' },
-  { value: 'keperluan_kost', label: 'Room Supplies' },
-  { value: 'laundry', label: 'Laundry' },
-  { value: 'transportasi', label: 'Transport & Fuel' },
-  { value: 'belanja', label: 'Shopping' },
-  { value: 'tagihan', label: 'Bills & Internet' },
-  { value: 'kesehatan', label: 'Health & Medical' },
-  { value: 'hiburan', label: 'Entertainment' },
-  { value: 'tabungan_darurat', label: 'Emergency Fund' },
-  { value: 'investasi', label: 'Investment & Savings' },
-  { value: 'lainnya', label: 'Other' },
+  ...EXPENSE_CATEGORIES.map(({ value, label }) => ({ value, label })),
+  ...GOAL_TAGS,
 ];
 
 export default function PlansTab({
@@ -105,14 +96,7 @@ export default function PlansTab({
     return map;
   }, [transactions, selectedMonth]);
 
-  const getActualSpentForPlan = (plan) => {
-    if (plan.category_tag === 'kost') return expenseByCategory['kost'] || 0;
-    if (plan.category_tag === 'makanan') return expenseByCategory['makanan'] || 0;
-    if (plan.category_tag === 'keperluan_kost') {
-      return (expenseByCategory['keperluan_kost'] || 0) + (expenseByCategory['laundry'] || 0);
-    }
-    return expenseByCategory[plan.category_tag] || 0;
-  };
+  const getActualSpentForPlan = (plan) => expenseByCategory[plan.category_tag] || 0;
 
   const openCreateModal = () => {
     setFormData({

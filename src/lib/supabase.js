@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { normalizeCategory, normalizePlanTag } from './categories';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -6,6 +7,10 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const DEFAULT_MANUAL_DRAFT_ID = '00000000-0000-0000-0000-000000000000';
+
+// Data lama bisa masih memakai kode kategori sebelum migrasi; samakan saat dibaca.
+const normTrx = (t) => t && { ...t, category: normalizeCategory(t.category, t.type) };
+const normPlan = (p) => p && { ...p, category_tag: normalizePlanTag(p.category_tag) };
 
 // ==================== TRANSACTIONS CRUD ====================
 export async function getTransactions() {
@@ -19,7 +24,7 @@ export async function getTransactions() {
     console.error('Error fetching transactions:', error);
     throw error;
   }
-  return data || [];
+  return (data || []).map(normTrx);
 }
 
 export async function createTransaction(trx) {
@@ -40,7 +45,7 @@ export async function createTransaction(trx) {
     console.error('Error creating transaction:', error);
     throw error;
   }
-  return data;
+  return normTrx(data);
 }
 
 export async function updateTransaction(id, updates) {
@@ -58,7 +63,7 @@ export async function updateTransaction(id, updates) {
     console.error('Error updating transaction:', error);
     throw error;
   }
-  return data;
+  return normTrx(data);
 }
 
 export async function deleteTransaction(id) {
@@ -85,7 +90,7 @@ export async function getFinancialPlans() {
     console.error('Error fetching financial plans:', error);
     throw error;
   }
-  return data || [];
+  return (data || []).map(normPlan);
 }
 
 export async function createFinancialPlan(plan) {
@@ -106,7 +111,7 @@ export async function createFinancialPlan(plan) {
     console.error('Error creating plan:', error);
     throw error;
   }
-  return data;
+  return normPlan(data);
 }
 
 export async function updatePlan(id, updates) {
@@ -125,7 +130,7 @@ export async function updatePlan(id, updates) {
     console.error('Error updating plan:', error);
     throw error;
   }
-  return data;
+  return normPlan(data);
 }
 
 export async function deletePlan(id) {
